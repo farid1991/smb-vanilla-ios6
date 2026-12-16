@@ -1,0 +1,28 @@
+# Theos build output
+.theos/
+obj/
+packages/
+*.deb
+*.dylib
+layout/DEBIAN/control.bak
+
+# Upstream sources are fetched by scripts/setup_smbvanilla.sh
+upstream/
+
+# ROMs and saves (never commit copyrighted game images)
+*.nes
+*.fds
+*.sav
+smb2j_beaten.bin
+
+# Editor / OS junk
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.vscode/
+.idea/
+
+# Local archives
+*.tar.gz
+*.zip

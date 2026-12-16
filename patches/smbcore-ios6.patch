@@ -1,0 +1,37 @@
+diff --git a/include/smbcore/base_public.h b/include/smbcore/base_public.h
+index 1111111..2222222 100644
+--- a/include/smbcore/base_public.h
++++ b/include/smbcore/base_public.h
+@@ -88,7 +88,7 @@ typedef size_t usize;
+ #  ifndef NORETURN
+ #    define NORETURN __attribute__((noreturn))
+ #  endif
+ #  ifndef MAYBE_UNUSED
+-#    define MAYBE_UNUSED __attribute_maybe_unused__
++#    define MAYBE_UNUSED __attribute__((unused))
+ #  endif
+ #endif
+ 
+diff --git a/src/smbcore/interface.h b/src/smbcore/interface.h
+index 1111111..2222222 100644
+--- a/src/smbcore/interface.h
++++ b/src/smbcore/interface.h
+@@ -63,14 +63,14 @@ extern struct SMB_state *SMB_STATE;
+ #endif
+ 
+ static inline u8 consts_bounded_lookup(const char *name, const u8 *arr, usize size, usize index) {
+   if (index >= size) {
+-    warning("ARRAY OVERFLOW: %s[%ld]. Array is %ld items.", name, index, size);
++    warning("ARRAY OVERFLOW: %s[%zu]. Array is %zu items.", name, index, size);
+   }
+ 
+   return arr[index];
+ }
+ 
+ static inline void consts_bounded_lookup_set(const char *name, u8 *arr, usize size, usize index, u8 value) {
+   if (index >= size) {
+-    warning("ARRAY OVERFLOW: %s[%ld]. Array is %ld items.", name, index, size);
++    warning("ARRAY OVERFLOW: %s[%zu]. Array is %zu items.", name, index, size);
+     return;
+   }
+ 

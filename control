@@ -1,0 +1,9 @@
+Package: com.smbvanilla.ios6
+Name: SMB Vanilla
+Depends: firmware (>= 5.0)
+Version: 1.0.1
+Architecture: iphoneos-arm
+Description: Native C port of Super Mario Bros. & SMB2J (nukep/SMB-Vanilla) compiled for 32-bit iOS 5+ (armv7/armv7s) with OpenGL ES 2.0 video and RemoteIO audio.
+Maintainer: farid1991
+Author: nukep (upstream) / farid1991 (Legacy iOS Port)
+Section: Games
