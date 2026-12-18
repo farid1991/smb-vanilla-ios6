@@ -65,7 +65,7 @@ fi
 
 echo "[5/6] Local fixes"
 # 5a. Patches in patches/ (except the upstream one) - skip those already applied
-for P in patches/ui-select-start.patch patches/landscape-pad.patch patches/info-plist-icons.patch; do
+for P in patches/ui-select-start.patch patches/landscape-pad.patch patches/ios5-compat.patch patches/info-plist-icons.patch; do
   [ -f "$P" ] || continue
   if git apply --check "$P" 2>/dev/null; then git apply "$P"; ok "applied $P"
   elif git apply --reverse --check "$P" 2>/dev/null; then ok "$P already applied"

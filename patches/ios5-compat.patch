@@ -1,0 +1,111 @@
+--- a/src_ios6/SMBViewController.m
++++ b/src_ios6/SMBViewController.m
+@@ -4,6 +4,25 @@
+ #import "smb_ios_bridge.h"
+ 
+ #import <QuartzCore/QuartzCore.h>
++
++// iOS 4.x compatibility: presentViewController:/dismissViewController: are iOS 5+.
++#pragma clang diagnostic push
++#pragma clang diagnostic ignored "-Wdeprecated-declarations"
++static void SMBPresentVC(UIViewController *host, UIViewController *vc) {
++  if ([host respondsToSelector:@selector(presentViewController:animated:completion:)]) {
++    [host presentViewController:vc animated:YES completion:nil];
++  } else {
++    [host presentModalViewController:vc animated:YES];
++  }
++}
++static void SMBDismissVC(UIViewController *host) {
++  if ([host respondsToSelector:@selector(dismissViewControllerAnimated:completion:)]) {
++    [host dismissViewControllerAnimated:YES completion:nil];
++  } else {
++    [host dismissModalViewControllerAnimated:YES];
++  }
++}
++#pragma clang diagnostic pop
+ #include <math.h>
+ 
+ static void BridgeApuWrite(void *ctx, uint16_t addr, uint8_t data) {
+@@ -160,7 +179,7 @@
+   if (self.onCancel) {
+     self.onCancel();
+   }
+-  [self dismissViewControllerAnimated:YES completion:nil];
++  SMBDismissVC(self);
+ }
+ 
+ - (void)reloadRomList {
+@@ -209,7 +228,7 @@
+   if (self.onSelectROM) {
+     self.onSelectROM(fullPath);
+   }
+-  [self dismissViewControllerAnimated:YES completion:nil];
++  SMBDismissVC(self);
+ }
+ 
+ @end
+@@ -511,7 +530,7 @@
+ - (void)openROMPicker {
+   _paused = YES;
+   SMBRomPickerController *picker = [[SMBRomPickerController alloc] initWithStyle:UITableViewStylePlain];
+-  __weak SMBViewController *weakSelf = self;
++  __unsafe_unretained SMBViewController *weakSelf = self;
+   picker.onSelectROM = ^(NSString *fullPath) {
+     [weakSelf loadROMAtPath:fullPath];
+   };
+@@ -519,7 +538,7 @@
+     [weakSelf appDidBecomeActive];
+   };
+   UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:picker];
+-  [self presentViewController:nav animated:YES completion:nil];
++  SMBPresentVC(self, nav);
+ }
+ 
+ - (void)resetGame {
+--- a/src_ios6/SMBAudioEngine.mm
++++ b/src_ios6/SMBAudioEngine.mm
+@@ -142,10 +142,13 @@
+ #endif
+     _initialized = YES;
+ 
+-    [[NSNotificationCenter defaultCenter] addObserver:self
+-                                             selector:@selector(handleAudioInterruption:)
+-                                                 name:AVAudioSessionInterruptionNotification
+-                                               object:nil];
++    // AVAudioSessionInterruptionNotification is iOS 6+ (weak-linked on older systems).
++    if (&AVAudioSessionInterruptionNotification != NULL) {
++      [[NSNotificationCenter defaultCenter] addObserver:self
++                                               selector:@selector(handleAudioInterruption:)
++                                                   name:AVAudioSessionInterruptionNotification
++                                                 object:nil];
++    }
+   }
+   return self;
+ }
+@@ -177,12 +180,24 @@
+ 
+ - (BOOL)start {
+   if (!_initialized) return NO;
+-  if (_running) return YES;
++  if (_running) {
++    // Re-kick the unit: on iOS < 6 there is no interruption notification, so a
++    // phone call can leave it stopped while _running is still YES.
++    if (_audioUnit) {
++      [[AVAudioSession sharedInstance] setActive:YES error:nil];
++      AudioOutputUnitStart(_audioUnit);
++    }
++    return YES;
++  }
+ 
+   NSError *sessionErr = nil;
+   AVAudioSession *session = [AVAudioSession sharedInstance];
+   [session setCategory:AVAudioSessionCategoryPlayback error:&sessionErr];
+-  [session setPreferredSampleRate:_sampleRate error:&sessionErr];
++  if ([session respondsToSelector:@selector(setPreferredSampleRate:error:)]) {
++    [session setPreferredSampleRate:_sampleRate error:&sessionErr];
++  } else {
++    [session setPreferredHardwareSampleRate:_sampleRate error:&sessionErr]; // iOS < 6
++  }
+   [session setPreferredIOBufferDuration:(512.0 / _sampleRate) error:&sessionErr];
+   [session setActive:YES error:&sessionErr];
+ 

@@ -11,7 +11,7 @@ ARCHS = armv7 armv7s
 # Note: If your $THEOS/sdks only has iOS 7.1, 8.4, 9.3, or 10.3 SDKs (which still
 # include 32-bit armv7 slices), change 6.1 below to e.g. 9.3 or `latest`.
 TARGET = iphone:clang:6.1:5.0
-IPHONEOS_DEPLOYMENT_TARGET = 6.1
+IPHONEOS_DEPLOYMENT_TARGET = 5.0
 
 INSTALL_TARGET_PROCESSES = SpringBoard
 THEOS_PACKAGE_DIR_NAME = packages

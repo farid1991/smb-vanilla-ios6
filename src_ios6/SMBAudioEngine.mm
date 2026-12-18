@@ -142,10 +142,13 @@ static int NullDmcReader(int unused) {
 #endif
     _initialized = YES;
 
-    [[NSNotificationCenter defaultCenter] addObserver:self
-                                             selector:@selector(handleAudioInterruption:)
-                                                 name:AVAudioSessionInterruptionNotification
-                                               object:nil];
+    // AVAudioSessionInterruptionNotification is iOS 6+ (weak-linked on older systems).
+    if (&AVAudioSessionInterruptionNotification != NULL) {
+      [[NSNotificationCenter defaultCenter] addObserver:self
+                                               selector:@selector(handleAudioInterruption:)
+                                                   name:AVAudioSessionInterruptionNotification
+                                                 object:nil];
+    }
   }
   return self;
 }
@@ -177,12 +180,24 @@ static int NullDmcReader(int unused) {
 
 - (BOOL)start {
   if (!_initialized) return NO;
-  if (_running) return YES;
+  if (_running) {
+    // Re-kick the unit: on iOS < 6 there is no interruption notification, so a
+    // phone call can leave it stopped while _running is still YES.
+    if (_audioUnit) {
+      [[AVAudioSession sharedInstance] setActive:YES error:nil];
+      AudioOutputUnitStart(_audioUnit);
+    }
+    return YES;
+  }
 
   NSError *sessionErr = nil;
   AVAudioSession *session = [AVAudioSession sharedInstance];
   [session setCategory:AVAudioSessionCategoryPlayback error:&sessionErr];
-  [session setPreferredSampleRate:_sampleRate error:&sessionErr];
+  if ([session respondsToSelector:@selector(setPreferredSampleRate:error:)]) {
+    [session setPreferredSampleRate:_sampleRate error:&sessionErr];
+  } else {
+    [session setPreferredHardwareSampleRate:_sampleRate error:&sessionErr]; // iOS < 6
+  }
   [session setPreferredIOBufferDuration:(512.0 / _sampleRate) error:&sessionErr];
   [session setActive:YES error:&sessionErr];
 

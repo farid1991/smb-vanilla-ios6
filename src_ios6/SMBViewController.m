@@ -4,6 +4,25 @@
 #import "smb_ios_bridge.h"
 
 #import <QuartzCore/QuartzCore.h>
+
+// Fallback for systems without presentViewController:/dismissViewController: (pre-iOS 5).
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+static void SMBPresentVC(UIViewController *host, UIViewController *vc) {
+  if ([host respondsToSelector:@selector(presentViewController:animated:completion:)]) {
+    [host presentViewController:vc animated:YES completion:nil];
+  } else {
+    [host presentModalViewController:vc animated:YES];
+  }
+}
+static void SMBDismissVC(UIViewController *host) {
+  if ([host respondsToSelector:@selector(dismissViewControllerAnimated:completion:)]) {
+    [host dismissViewControllerAnimated:YES completion:nil];
+  } else {
+    [host dismissModalViewControllerAnimated:YES];
+  }
+}
+#pragma clang diagnostic pop
 #include <math.h>
 
 static void BridgeApuWrite(void *ctx, uint16_t addr, uint8_t data) {
@@ -160,7 +179,7 @@ static void BridgeApuEndFrame(void *ctx) {
   if (self.onCancel) {
     self.onCancel();
   }
-  [self dismissViewControllerAnimated:YES completion:nil];
+  SMBDismissVC(self);
 }
 
 - (void)reloadRomList {
@@ -209,7 +228,7 @@ static void BridgeApuEndFrame(void *ctx) {
   if (self.onSelectROM) {
     self.onSelectROM(fullPath);
   }
-  [self dismissViewControllerAnimated:YES completion:nil];
+  SMBDismissVC(self);
 }
 
 @end
@@ -522,7 +541,7 @@ static void BridgeApuEndFrame(void *ctx) {
 - (void)openROMPicker {
   _paused = YES;
   SMBRomPickerController *picker = [[SMBRomPickerController alloc] initWithStyle:UITableViewStylePlain];
-  __weak SMBViewController *weakSelf = self;
+  __unsafe_unretained SMBViewController *weakSelf = self;
   picker.onSelectROM = ^(NSString *fullPath) {
     [weakSelf loadROMAtPath:fullPath];
   };
@@ -530,7 +549,7 @@ static void BridgeApuEndFrame(void *ctx) {
     [weakSelf appDidBecomeActive];
   };
   UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:picker];
-  [self presentViewController:nav animated:YES completion:nil];
+  SMBPresentVC(self, nav);
 }
 
 - (void)resetGame {
