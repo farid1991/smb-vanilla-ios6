@@ -227,3 +227,15 @@ int smb_ios_get_game_kind(const SMBiOSContext *ctx) {
   if (!ctx || !ctx->state) return 0;
   return (int)SMB_which_game(ctx->state);
 }
+
+bool smb_ios_supports_level_select(const SMBiOSContext *ctx) {
+  return ctx && ctx->state && SMB_which_game(ctx->state) == GAME_SMB1;
+}
+
+bool smb_ios_set_start_level(SMBiOSContext *ctx, int world, int level) {
+  if (!smb_ios_supports_level_select(ctx)) return false;
+  if (world < 1 || world > 8 || level < 1 || level > 4) return false;
+  // Same call upstream makes for "--level W-L"; consumed on the first SMB_tick().
+  SMB_start_on_level(ctx->state, (u8)world, (u8)level);
+  return true;
+}

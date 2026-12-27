@@ -37,6 +37,11 @@ bool smb_ios_reset(SMBiOSContext *ctx, const char *rom_path, const char *save_di
 const uint8_t *smb_ios_get_rgba_frame(const SMBiOSContext *ctx);
 int smb_ios_get_game_kind(const SMBiOSContext *ctx);
 
+// Level select (SMB1 only, like upstream's --level). world is 1-8, level is 1-4.
+// Must be called after smb_ios_create/smb_ios_reset and before the first tick.
+bool smb_ios_supports_level_select(const SMBiOSContext *ctx);
+bool smb_ios_set_start_level(SMBiOSContext *ctx, int world, int level);
+
 #ifdef __cplusplus
 }
 #endif

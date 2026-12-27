@@ -233,6 +233,80 @@ static void BridgeApuEndFrame(void *ctx) {
 
 @end
 
+#pragma mark - Level picker (SMB1)
+
+@interface SMBLevelPickerController : UITableViewController
+@property (nonatomic, assign) NSInteger currentWorld;
+@property (nonatomic, assign) NSInteger currentLevel;
+@property (nonatomic, copy) void (^onSelectLevel)(NSInteger world, NSInteger level);
+@property (nonatomic, copy) void (^onCancel)(void);
+@end
+
+@implementation SMBLevelPickerController
+
+- (void)viewDidLoad {
+  [super viewDidLoad];
+  self.title = @"Select Level";
+  self.navigationItem.rightBarButtonItem =
+      [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+                                                    target:self
+                                                    action:@selector(dismissSelf)];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+  [super viewDidAppear:animated];
+  NSInteger w = MAX(1, MIN(8, self.currentWorld));
+  NSInteger l = MAX(1, MIN(4, self.currentLevel));
+  [self.tableView scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:(l - 1) inSection:(w - 1)]
+                        atScrollPosition:UITableViewScrollPositionMiddle
+                                animated:NO];
+}
+
+- (void)dismissSelf {
+  if (self.onCancel) {
+    self.onCancel();
+  }
+  SMBDismissVC(self);
+}
+
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+  return 8;
+}
+
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+  return 4;
+}
+
+- (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
+  return [NSString stringWithFormat:@"World %d", (int)section + 1];
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+  static NSString *kCellId = @"LevelCell";
+  UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:kCellId];
+  if (!cell) {
+    cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:kCellId];
+  }
+  NSInteger world = indexPath.section + 1;
+  NSInteger level = indexPath.row + 1;
+  cell.textLabel.text = [NSString stringWithFormat:@"%d-%d%@", (int)world, (int)level,
+                         (level == 4) ? @"  (Castle)" : @""];
+  cell.accessoryType = (world == self.currentWorld && level == self.currentLevel)
+                           ? UITableViewCellAccessoryCheckmark
+                           : UITableViewCellAccessoryNone;
+  return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+  [tableView deselectRowAtIndexPath:indexPath animated:YES];
+  if (self.onSelectLevel) {
+    self.onSelectLevel(indexPath.section + 1, indexPath.row + 1);
+  }
+  SMBDismissVC(self);
+}
+
+@end
+
 @implementation SMBViewController {
   SMBRenderView *_renderView;
   SMBAudioEngine *_audioEngine;
@@ -247,7 +321,11 @@ static void BridgeApuEndFrame(void *ctx) {
   UIButton *_romsBtn;
   UIButton *_resetBtn;
   UIButton *_muteBtn;
+  UIButton *_levelBtn;
   UILabel *_statusLabel;
+
+  NSInteger _startWorld; // SMB1 start level, 1-8 / 1-4
+  NSInteger _startLevel;
 
   SMBAnalogStickView *_analogStick;
   UIView *_btnA;
@@ -336,6 +414,12 @@ static void BridgeApuEndFrame(void *ctx) {
 }
 
 - (void)buildControls {
+  NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
+  _startWorld = [defs integerForKey:@"smb.startWorld"];
+  _startLevel = [defs integerForKey:@"smb.startLevel"];
+  if (_startWorld < 1 || _startWorld > 8) _startWorld = 1;
+  if (_startLevel < 1 || _startLevel > 4) _startLevel = 1;
+
   _toolbar = [[UIView alloc] initWithFrame:CGRectZero];
   _toolbar.backgroundColor = [UIColor colorWithWhite:0.05f alpha:0.75f];
   [self.view addSubview:_toolbar];
@@ -343,6 +427,8 @@ static void BridgeApuEndFrame(void *ctx) {
   _romsBtn = [self makeToolbarButton:@"ROMs" action:@selector(openROMPicker)];
   _resetBtn = [self makeToolbarButton:@"Reset" action:@selector(resetGame)];
   _muteBtn = [self makeToolbarButton:@"Sound: On" action:@selector(toggleMute)];
+  _levelBtn = [self makeToolbarButton:@"Lv 1-1" action:@selector(openLevelPicker)];
+  _levelBtn.hidden = YES; // shown only when an SMB1 ROM is loaded
 
   _statusLabel = [[UILabel alloc] initWithFrame:CGRectZero];
   _statusLabel.text = @"Tap ROMs to load SMB1 / SMB2J";
@@ -354,6 +440,7 @@ static void BridgeApuEndFrame(void *ctx) {
   [_toolbar addSubview:_romsBtn];
   [_toolbar addSubview:_resetBtn];
   [_toolbar addSubview:_muteBtn];
+  [_toolbar addSubview:_levelBtn];
   [_toolbar addSubview:_statusLabel];
 
   _analogStick = [[SMBAnalogStickView alloc] initWithFrame:CGRectZero];
@@ -394,10 +481,11 @@ static void BridgeApuEndFrame(void *ctx) {
   CGFloat barH = 34.0f;
 
   _toolbar.frame = CGRectMake(0, 0, w, barH);
-  _romsBtn.frame = CGRectMake(8, 4, 56, 26);
-  _resetBtn.frame = CGRectMake(70, 4, 56, 26);
-  _muteBtn.frame = CGRectMake(132, 4, 78, 26);
-  _statusLabel.frame = CGRectMake(216, 4, MAX(0.0f, w - 224.0f), 26);
+  _romsBtn.frame = CGRectMake(6, 4, 50, 26);
+  _resetBtn.frame = CGRectMake(60, 4, 50, 26);
+  _muteBtn.frame = CGRectMake(114, 4, 74, 26);
+  _levelBtn.frame = CGRectMake(192, 4, 54, 26);
+  _statusLabel.frame = CGRectMake(250, 4, MAX(0.0f, w - 256.0f), 26);
 
   if (isLandscape) {
     _renderView.frame = CGRectMake(0, barH, w, h - barH);
@@ -508,6 +596,7 @@ static void BridgeApuEndFrame(void *ctx) {
                            (__bridge void *)_audioEngine,
                            &errStr);
 
+  [self updateLevelButton];
   if (!_smbCtx) {
     NSString *msg = errStr ? [NSString stringWithUTF8String:errStr] : @"Invalid ROM image";
     UIAlertView *alert = [[UIAlertView alloc] initWithTitle:@"ROM Error"
@@ -522,6 +611,10 @@ static void BridgeApuEndFrame(void *ctx) {
 
   _currentROMPath = [romPath copy];
   _statusLabel.text = [romPath lastPathComponent];
+  if (smb_ios_supports_level_select(_smbCtx)) {
+    smb_ios_set_start_level(_smbCtx, (int)_startWorld, (int)_startLevel);
+  }
+  [self updateLevelButton];
   _paused = NO;
 
   _displayLink = [CADisplayLink displayLinkWithTarget:self selector:@selector(stepFrame)];
@@ -550,6 +643,42 @@ static void BridgeApuEndFrame(void *ctx) {
   };
   UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:picker];
   SMBPresentVC(self, nav);
+}
+
+- (void)updateLevelButton {
+  BOOL supported = (_smbCtx && smb_ios_supports_level_select(_smbCtx));
+  _levelBtn.hidden = !supported;
+  [_levelBtn setTitle:[NSString stringWithFormat:@"Lv %d-%d", (int)_startWorld, (int)_startLevel]
+             forState:UIControlStateNormal];
+}
+
+- (void)openLevelPicker {
+  if (!_smbCtx || !smb_ios_supports_level_select(_smbCtx)) return;
+  _paused = YES;
+  SMBLevelPickerController *picker = [[SMBLevelPickerController alloc] initWithStyle:UITableViewStyleGrouped];
+  picker.currentWorld = _startWorld;
+  picker.currentLevel = _startLevel;
+  __unsafe_unretained SMBViewController *weakSelf = self;
+  picker.onSelectLevel = ^(NSInteger world, NSInteger level) {
+    [weakSelf startAtWorld:world level:level];
+  };
+  picker.onCancel = ^{
+    [weakSelf appDidBecomeActive];
+  };
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:picker];
+  SMBPresentVC(self, nav);
+}
+
+- (void)startAtWorld:(NSInteger)world level:(NSInteger)level {
+  _startWorld = world;
+  _startLevel = level;
+  NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
+  [defs setInteger:_startWorld forKey:@"smb.startWorld"];
+  [defs setInteger:_startLevel forKey:@"smb.startLevel"];
+  [defs synchronize];
+  if (_currentROMPath) {
+    [self loadROMAtPath:_currentROMPath]; // restarts the game; the new level is applied on load
+  }
 }
 
 - (void)resetGame {
